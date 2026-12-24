@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<title>ECOM2001 · Regression lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:#153449;font:16px/1.45 system-ui}main{max-width:970px;margin:auto;padding:20px}header,article,footer{padding:20px;border-radius:16px;background:white;border:1px solid #dce5e8}header{background:#103248;color:white}small{font-weight:bold;letter-spacing:1.5px;color:#79e4d2}h1,h2,p{margin:6px 0 12px}h1{font-size:28px}h2{font-size:20px}section{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}progress{width:100%;accent-color:#0da897}svg,input,textarea{width:100%}input{accent-color:#007568}label{display:block;font-weight:600;margin:10px 0}button,a{cursor:pointer;font:inherit;font-weight:600;border:1px solid #aec6cf;padding:10px 14px;border-radius:9px;background:white;color:#15435a;margin:4px 3px 4px 0}button:hover{background:#e3f5f0}button.primary{background:#006e61;color:white;border:none}button:disabled{opacity:.55;cursor:default}#opts button{display:block;width:100%;text-align:left}#feedback,#msg,b{color:#00685d}#feedback{margin:10px 0;font-weight:600}textarea{padding:10px;background:#f4f8f9;border:1px solid #aec6cf}summary{cursor:pointer}footer p,article p{font-size:15px}@media(max-width:700px){section{display:block}article{margin:10px 0}main{padding:8px}}
+</style>
+<main><header><small>ECOM2001 &nbsp; / &nbsp; LAB 01</small><h1>What moves a regression line?</h1>
+<div id="score"></div><progress max="3" value="0"></progress></header>
+<section><article><h2>Explore the fitted line</h2><p>Move either slider. Watch the predicted value at x = 3.</p>
+<b id="eq"></b>
+<svg viewBox="0 0 340 230" role="img" aria-label="Fitted line with prediction at x equals three"><g id="grid"></g><path id="guide" stroke="#bf5809" fill="none" stroke-dasharray="4 3"/><path id="line" stroke="#007568" stroke-width="3"/><circle id="dot" r="5" fill="#bf5809"/></svg>
+<label>Intercept a = <output id="av"></output><input id="a" type="range" min="0" max="4" value="1"></label>
+<label>Slope b = <output id="bv"></output><input id="b" type="range" min="0" max="3" value="1"></label>
+<b id="pred" aria-live="polite"></b></article>
+<article><small style="color:#00685d" id="num"></small><h2 id="question"></h2><p id="instruction"></p><div id="opts"></div><div id="feedback" role="status"></div><button id="hint">Show hint</button><button id="next" class="primary" hidden>Next question →</button><p id="tip"></p></article></section>
+<footer><h2>Submit your activity in Canvas</h2><p>Copy the record below, paste it into the <strong>Regression Lab 01</strong> assignment under Text Entry, then select <strong>Submit Assignment</strong>. Check the submission confirmation. You can submit partial progress.</p>
+<p>Only slider changes, hints, answers and elapsed seconds are recorded here. No student ID is requested. This tab keeps your work until you reload or close it. Copy before leaving. Canvas identifies you when you submit.</p>
+<textarea aria-label="Activity record" readonly rows="3" id="record"></textarea>
+<button class="primary" id="copy">Copy activity record</button><span id="msg" role="status"></span>
+<details><summary>Review recorded activity</summary><ol id="log"></ol></details></footer></main>
+<script>
+const el=id=>document.getElementById(id), start=performance.now(), events=[], session=Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>v.toString(16).padStart(2,'0')).join('');
+let q=0,done=0,tries=0,first=0;
+const qs=[
+['What does the slope measure?','Increase b by one and compare predictions one x-unit apart.',['The prediction at x = 0','The change in predicted y per unit increase in x','The number of observations'],1,'Compare ŷ(x + 1) with ŷ(x).','A one-unit increase in x changes the prediction by b.'],
+['Can you fit the target line?','Set the intercept to 2 and the prediction at x = 3 to 8. Then check your line.',['Check my line'],0,'Start with a = 2. Solve 2 + 3b = 8.','With a = 2 and b = 2, the prediction is 8.'],
+['What if the intercept rises by 1?','Keep the slope fixed. What happens at every value of x?',['The prediction rises by 1','The prediction rises by x','The line becomes steeper'],0,'Compare a + bx with (a + 1) + bx.','The whole line shifts up by one unit.']];
+function log(code,label){
+ const t=Math.floor((performance.now()-start)/1000); events.push(t+'.'+code);
+ el('record').value='REG1-'+session+'-'+events.join(',')+'-END';
+ el('msg').textContent='';let li=document.createElement('li');li.textContent=t+'s · '+label;el('log').append(li);
+ el('score').textContent=done+' of 3 solved  ·  '+tries+' attempts  ·  '+first+' correct on first try';
+ document.querySelector('progress').value=done
+}
+const X=x=>32+56*x,Y=y=>202-10*y;
+for(let x=0;x<=5;x++)el('grid').innerHTML+='<path stroke="#dce5e8" d="M'+X(x)+' 12V202"/><text x="'+X(x)+'" y="220" text-anchor="middle">'+x+'</text>';
+for(let y=0;y<=18;y+=3)el('grid').innerHTML+='<path stroke="#dce5e8" d="M32 '+Y(y)+'H312"/><text x="26" y="'+(Y(y)+5)+'" text-anchor="end">'+y+'</text>';
+el('grid').innerHTML+='<text x="323" y="220">x</text><text x="5" y="14">ŷ</text>';
+function draw(){
+ const a=+el('a').value,b=+el('b').value,y=a+3*b;
+ el('av').value=a;el('bv').value=b;el('eq').textContent='ŷ = '+a+' + '+b+'x';
+ el('pred').textContent='At x = 3, predicted y = '+y;
+ el('line').setAttribute('d','M32 '+Y(a)+'L312 '+Y(a+5*b));el('guide').setAttribute('d','M200 202V'+Y(y)+'H32');el('dot').setAttribute('cx',200);el('dot').setAttribute('cy',Y(y))
+}
+for(const id of ['a','b']){el(id).oninput=draw;el(id).onchange=()=>log(id+el(id).value,id+' = '+el(id).value)}
+function show(){
+ let [title,desc,options,key,hint,why]=qs[q],attempt=0;
+ el('num').textContent='QUESTION 0'+(q+1);el('question').textContent=title;el('instruction').textContent=desc;
+ el('opts').replaceChildren();el('tip').textContent=el('feedback').textContent='';el('hint').disabled=false;el('next').hidden=true;
+ el('hint').onclick=()=>{log('h'+q,'Hint for Q'+(q+1));el('tip').textContent=hint;el('hint').disabled=true};
+ options.forEach((label,i)=>{let btn=document.createElement('button');btn.textContent=label;el('opts').append(btn);
+ btn.onclick=()=>{let val=q===1?el('a').value+el('b').value:String(i),ok=q===1?val==='22':i===key;attempt++;tries++;
+ if(ok){done++;if(attempt===1)first++;for(let child of el('opts').children)child.disabled=true;el('hint').disabled=true;el('next').hidden=q===2}
+ el('feedback').textContent=ok?'Correct. '+why+(done===3?' Copy your record below and submit it in Canvas.':''):'Try again. '+(q===1?'Check both the intercept and the prediction.':'Use the graph or ask for a hint.');
+ log('q'+q+val,'Q'+(q+1)+' · '+(q===1?'a = '+val[0]+', b = '+val[1]:label)+(ok?' · correct':' · retry'))}})
+}
+el('next').onclick=()=>{q++;show();el('opts').firstChild.focus()};
+el('copy').onclick=async()=>{let r=el('record');r.select();try{await navigator.clipboard.writeText(r.value);el('msg').textContent=' Copied. Paste in Canvas and submit.'}catch{el('msg').textContent=' Selected. Use Ctrl+C, Cmd+C or Copy.'}};
+draw();show();log('s','Started at a = 1, b = 1');
+</script></html>
