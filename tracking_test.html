@@ -2,13 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Canvas Tracking Test</title>
   <style>
-    body { font-family: sans-serif; padding: 20px; max-width: 600px; margin: auto; }
+    body { font-family: sans-serif; padding: 20px; max-width: 700px; margin: auto; }
     .box { border: 1px solid #ccc; padding: 15px; margin-bottom: 15px; border-radius: 6px; }
     input, button { padding: 8px; font-size: 14px; margin-top: 5px; }
     button { cursor: pointer; background: #0056b3; color: white; border: none; border-radius: 4px; }
-    #status { color: #666; font-size: 13px; margin-top: 10px; white-space: pre-wrap; }
+    #status { color: #333; font-size: 13px; margin-top: 10px; white-space: pre-wrap; }
+    .ok { color: green; }
+    .err { color: red; }
   </style>
 </head>
 <body>
@@ -19,7 +22,7 @@
     <label><strong>Student ID (for testing):</strong></label><br>
     <input type="text" id="studentIdInput" placeholder="e.g. s1234567">
     <button onclick="saveStudentId()">Save ID</button>
-    <div id="idStatus" style="font-size: 12px; color: green; margin-top: 4px;"></div>
+    <div id="idStatus" class="ok" style="font-size: 12px; margin-top: 4px;"></div>
   </div>
 
   <div class="box">
@@ -44,13 +47,12 @@
 <script>
 (function() {
   // 1. CONFIGURATION
-  // Replace with your actual receiver URL (Cloudflare Worker or Apps Script)
+  // Your Cloudflare Worker URL
   const LOG_URL = "https://ecom-tracking.chenpu08.workers.dev";
   const COURSE = "ECOM2001";
   const LECTURE = "M1_TEST";
 
   // 2. STUDENT ID LOGIC
-  // Priority: URL ?uid= > localStorage > empty
   function getStudentId() {
     const params = new URLSearchParams(window.location.search);
     const urlUid = params.get("uid");
@@ -70,7 +72,6 @@
     }
   };
 
-  // Pre-fill input if already in localStorage/URL
   const existingId = getStudentId();
   if (existingId !== "anonymous") {
     document.getElementById("studentIdInput").value = existingId;
@@ -93,9 +94,10 @@
     updateStatus("Queued: " + eventName);
   }
 
-  function updateStatus(msg) {
+  function updateStatus(msg, isError) {
     const el = document.getElementById("status");
     el.textContent = msg + "\nQueue length: " + queue.length;
+    el.className = isError ? "err" : "ok";
   }
 
   window.flushNow = function() {
@@ -106,24 +108,30 @@
     const batch = queue.splice(0, queue.length);
     const body = JSON.stringify(batch);
 
-    // Use sendBeacon if available for reliability, fallback to fetch
-    if (navigator.sendBeacon) {
-      const blob = new Blob([body], { type: "application/json" });
-      const ok = navigator.sendBeacon(LOG_URL, blob);
-      updateStatus(ok ? "Sent batch via sendBeacon" : "sendBeacon failed");
-    } else {
-      fetch(LOG_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: body,
-        keepalive: true
-      }).then(() => updateStatus("Sent batch via fetch"))
-        .catch(err => updateStatus("Fetch error: " + err));
-    }
+    fetch(LOG_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: body,
+      keepalive: true
+    })
+      .then(function(res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function(data) {
+        updateStatus("Sent batch via fetch: " + JSON.stringify(data));
+      })
+      .catch(function(err) {
+        // Put failed batch back to avoid losing data
+        queue.unshift.apply(queue, batch);
+        updateStatus("Fetch error: " + err.message, true);
+      });
   };
 
   // Auto-flush every 10 seconds
-  setInterval(flushNow, 10000);
+  setInterval(function() {
+    if (queue.length > 0) flushNow();
+  }, 10000);
 
   // 4. TRACKING FUNCTIONS
   window.trackSection = function(secName) {
