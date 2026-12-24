@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Canvas Tracking Test</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; max-width: 600px; margin: auto; }
+    .box { border: 1px solid #ccc; padding: 15px; margin-bottom: 15px; border-radius: 6px; }
+    input, button { padding: 8px; font-size: 14px; margin-top: 5px; }
+    button { cursor: pointer; background: #0056b3; color: white; border: none; border-radius: 4px; }
+    #status { color: #666; font-size: 13px; margin-top: 10px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+
+  <h2>Lecture Tracking Test</h2>
+
+  <div class="box">
+    <label><strong>Student ID (for testing):</strong></label><br>
+    <input type="text" id="studentIdInput" placeholder="e.g. s1234567">
+    <button onclick="saveStudentId()">Save ID</button>
+    <div id="idStatus" style="font-size: 12px; color: green; margin-top: 4px;"></div>
+  </div>
+
+  <div class="box">
+    <h3>Section 1: Interactive Content</h3>
+    <p>Click below to simulate reading a section.</p>
+    <button onclick="trackSection('Section_1')">I read Section 1</button>
+  </div>
+
+  <div class="box">
+    <h3>Quiz 1</h3>
+    <p>What is 2 + 2?</p>
+    <button onclick="submitQuiz('Q1', '4', 'correct')">Answer 4 (Correct)</button>
+    <button onclick="submitQuiz('Q1', '5', 'wrong')">Answer 5 (Wrong)</button>
+  </div>
+
+  <div class="box">
+    <button onclick="flushNow()">Force Flush Queue</button>
+    <button onclick="clearLocal()">Clear Local Data</button>
+    <div id="status">Waiting for events...</div>
+  </div>
+
+<script>
+(function() {
+  // 1. CONFIGURATION
+  // Replace with your actual receiver URL (Cloudflare Worker or Apps Script)
+  const LOG_URL = "https://ecom-tracking.chenpu08.workers.dev";
+  const COURSE = "ECOM2001";
+  const LECTURE = "M1_TEST";
+
+  // 2. STUDENT ID LOGIC
+  // Priority: URL ?uid= > localStorage > empty
+  function getStudentId() {
+    const params = new URLSearchParams(window.location.search);
+    const urlUid = params.get("uid");
+    if (urlUid) {
+      localStorage.setItem("curtin_student_id", urlUid);
+      return urlUid;
+    }
+    return localStorage.getItem("curtin_student_id") || "anonymous";
+  }
+
+  window.saveStudentId = function() {
+    const val = document.getElementById("studentIdInput").value.trim();
+    if (val) {
+      localStorage.setItem("curtin_student_id", val);
+      document.getElementById("idStatus").textContent = "Saved: " + val;
+      logEvent("id_saved", { student_id: val });
+    }
+  };
+
+  // Pre-fill input if already in localStorage/URL
+  const existingId = getStudentId();
+  if (existingId !== "anonymous") {
+    document.getElementById("studentIdInput").value = existingId;
+    document.getElementById("idStatus").textContent = "Loaded: " + existingId;
+  }
+
+  // 3. EVENT QUEUE & SENDER
+  const queue = [];
+  function logEvent(eventName, detail) {
+    const payload = {
+      ts: new Date().toISOString(),
+      course: COURSE,
+      lecture: LECTURE,
+      student_id: getStudentId(),
+      event: eventName,
+      detail: detail || {},
+      url: window.location.href
+    };
+    queue.push(payload);
+    updateStatus("Queued: " + eventName);
+  }
+
+  function updateStatus(msg) {
+    const el = document.getElementById("status");
+    el.textContent = msg + "\nQueue length: " + queue.length;
+  }
+
+  window.flushNow = function() {
+    if (queue.length === 0) {
+      updateStatus("Queue is empty.");
+      return;
+    }
+    const batch = queue.splice(0, queue.length);
+    const body = JSON.stringify(batch);
+
+    // Use sendBeacon if available for reliability, fallback to fetch
+    if (navigator.sendBeacon) {
+      const blob = new Blob([body], { type: "application/json" });
+      const ok = navigator.sendBeacon(LOG_URL, blob);
+      updateStatus(ok ? "Sent batch via sendBeacon" : "sendBeacon failed");
+    } else {
+      fetch(LOG_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: body,
+        keepalive: true
+      }).then(() => updateStatus("Sent batch via fetch"))
+        .catch(err => updateStatus("Fetch error: " + err));
+    }
+  };
+
+  // Auto-flush every 10 seconds
+  setInterval(flushNow, 10000);
+
+  // 4. TRACKING FUNCTIONS
+  window.trackSection = function(secName) {
+    logEvent("section_view", { section: secName });
+  };
+
+  window.submitQuiz = function(quizId, answer, result) {
+    logEvent("quiz_submit", { quiz_id: quizId, answer: answer, result: result });
+  };
+
+  window.clearLocal = function() {
+    localStorage.removeItem("curtin_student_id");
+    document.getElementById("studentIdInput").value = "";
+    document.getElementById("idStatus").textContent = "Cleared.";
+  };
+
+  // 5. INITIAL PAGE VIEW
+  logEvent("page_view", { title: document.title });
+
+})();
+</script>
+</body>
+</html>
